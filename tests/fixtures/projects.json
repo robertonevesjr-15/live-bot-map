@@ -1,0 +1,18 @@
+{
+  "projects": [
+    {
+      "slug": "public-demo",
+      "name": "Public Demo",
+      "bots": [
+        "aaaaaaaa"
+      ]
+    },
+    {
+      "slug": "private-internal",
+      "name": "Private Internal",
+      "bots": [
+        "bbbbbbbb"
+      ]
+    }
+  ]
+}

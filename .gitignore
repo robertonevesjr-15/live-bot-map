@@ -1,0 +1,8 @@
+state/
+.gist_id
+.env
+.env.*
+__pycache__/
+*.pyc
+preview.png
+.DS_Store

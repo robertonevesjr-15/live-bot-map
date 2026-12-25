@@ -1,0 +1,56 @@
+{
+  "clusters": [
+    {
+      "id": "ops",
+      "name": "Bot Ops & Oversight",
+      "color": "#60a5fa",
+      "ids": [
+        "2ae3ce83",
+        "19db218c",
+        "b2537836",
+        "ba9ec848"
+      ]
+    },
+    {
+      "id": "finance",
+      "name": "Finance & Crypto",
+      "color": "#34d399",
+      "ids": [
+        "7fea61df",
+        "4d765861"
+      ]
+    },
+    {
+      "id": "engineering",
+      "name": "Engineering",
+      "color": "#a78bfa",
+      "ids": [
+        "bfe16e3c"
+      ]
+    },
+    {
+      "id": "personal",
+      "name": "Personal & Shopping",
+      "color": "#fbbf24",
+      "ids": [
+        "fd820a2b",
+        "43586781"
+      ]
+    },
+    {
+      "id": "advisory",
+      "name": "Advisory & General",
+      "color": "#f472b6",
+      "ids": [
+        "dba5cd4e",
+        "b16aa2ab"
+      ]
+    },
+    {
+      "id": "other",
+      "name": "Other / unsorted",
+      "color": "#94a3b8",
+      "ids": []
+    }
+  ]
+}

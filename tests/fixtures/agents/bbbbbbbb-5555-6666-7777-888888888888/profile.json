@@ -1,0 +1,5 @@
+{
+  "name": "Fixture Helper",
+  "description": "Checks https://private.example.com?token=secret123 for user@example.com",
+  "title": ""
+}
