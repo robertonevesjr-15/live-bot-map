@@ -49,7 +49,34 @@
       <div class="stat-card"><div class="stat-label">Routines</div><div id="stat-routines" class="stat-val">—</div></div>
       <div class="stat-card"><div class="stat-label">Events (24h)</div><div id="stat-events" class="stat-val">—</div></div>
     </section>
-    <main id="constellation-stage" class="constellation-stage" aria-label="Project constellation"></main>
+    <main class="map-stage constellation-stage" aria-label="Bot constellation">
+      <div id="constellation-note" class="constellation-note" hidden></div>
+      <svg id="constellation-svg" class="map-svg constellation-svg" viewBox="0 0 1120 640" role="img" aria-label="Constellation graph of all bots"></svg>
+
+      <aside id="inspector" class="inspector" aria-live="polite">
+        <div class="inspector-head">
+          <h2 id="ins-name" class="inspector-title">Bot</h2>
+          <button id="ins-close" class="inspector-close" aria-label="Close inspector">×</button>
+        </div>
+        <div class="inspector-meta">
+          <span id="ins-cluster" class="tag">Cluster</span>
+          <span id="ins-status" class="tag">Status</span>
+        </div>
+        <p id="ins-role" class="inspector-role"></p>
+        <div class="inspector-rows">
+          <div><div class="k">Last active</div><div id="ins-last" class="v">—</div></div>
+          <div><div class="k">Age</div><div id="ins-rel" class="v">—</div></div>
+          <div><div class="k">Events (24h)</div><div id="ins-events" class="v">0</div></div>
+          <div><div class="k">Routines</div><div id="ins-routines" class="v">0</div></div>
+        </div>
+      </aside>
+
+      <div class="legend">
+        <span><i style="background:#34d399;box-shadow:0 0 8px #34d399"></i>Pulsing &lt;10m</span>
+        <span><i style="background:#60a5fa;box-shadow:0 0 6px #60a5fa"></i>Glowing &lt;24h</span>
+        <span><i style="background:#64748b"></i>Dim &gt;24h</span>
+      </div>
+    </main>
     <div class="footer-note">Privacy-gated public status feed · Displays only bot names, role summaries, timestamps &amp; generic activity labels.</div>
   </div>
   <script src="./config.js"></script>

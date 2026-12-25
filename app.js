@@ -585,66 +585,311 @@
     });
   }
 
-  function renderConstellation() {
-    const stage = el("constellation-stage");
-    if (!stage || !state.feed) return;
-    const projects = state.feed.projects || [];
-    if (projects.length === 0) {
-      stage.innerHTML =
-        "<div class=\"empty-box\">" +
-        "<svg width=\"72\" height=\"72\" viewBox=\"0 0 72 72\" fill=\"none\" aria-hidden=\"true\">" +
-        "<circle cx=\"36\" cy=\"36\" r=\"30\" stroke=\"#334155\" stroke-dasharray=\"4 6\" stroke-width=\"1.5\"/>" +
-        "<circle cx=\"22\" cy=\"28\" r=\"4\" fill=\"#60a5fa\" fill-opacity=\"0.7\"/>" +
-        "<circle cx=\"50\" cy=\"26\" r=\"4\" fill=\"#34d399\" fill-opacity=\"0.7\"/>" +
-        "<circle cx=\"37\" cy=\"50\" r=\"4\" fill=\"#a78bfa\" fill-opacity=\"0.7\"/>" +
-        "<line x1=\"22\" y1=\"28\" x2=\"50\" y2=\"26\" stroke=\"#475569\" stroke-width=\"1.2\"/>" +
-        "<line x1=\"50\" y1=\"26\" x2=\"37\" y2=\"50\" stroke=\"#475569\" stroke-width=\"1.2\"/>" +
-        "<line x1=\"37\" y1=\"50\" x2=\"22\" y2=\"28\" stroke=\"#475569\" stroke-width=\"1.2\"/>" +
-        "</svg>" +
-        "<h2>No bots linked yet</h2>" +
-        "<p>No projects are currently published on the public map. When you approve a project in <code>published_projects.json</code>, its linked bots will appear here.</p>" +
-        "</div>";
-      return;
-    }
-
-    const botsById = {};
-    state.feed.bots.forEach(function (b) { botsById[b.id] = b; });
-    const cmap = clusterMap();
-    const grid = document.createElement("div");
-    grid.className = "cards-grid";
-    grid.style.width = "100%";
-    projects.forEach(function (p) {
-      const card = document.createElement("div");
-      card.className = "bot-card";
-      card.style.textAlign = "left";
-      const title = document.createElement("div");
-      title.className = "bot-card-name";
-      title.textContent = p.name;
-      const meta = document.createElement("div");
-      meta.className = "inspector-meta";
-      if (!p.bots || p.bots.length === 0) {
-        const t = document.createElement("span");
-        t.className = "tag idle";
-        t.textContent = "No bots linked";
-        meta.appendChild(t);
+  function constellationSlots(clusterId, count) {
+    var presets = {
+      ops: [
+        { x: 168, y: 176 },
+        { x: 286, y: 104 },
+        { x: 412, y: 168 },
+        { x: 274, y: 252 }
+      ],
+      finance: [
+        { x: 704, y: 126 },
+        { x: 872, y: 198 }
+      ],
+      engineering: [
+        { x: 986, y: 368 }
+      ],
+      personal: [
+        { x: 146, y: 432 },
+        { x: 292, y: 516 }
+      ],
+      advisory: [
+        { x: 536, y: 404 },
+        { x: 684, y: 512 }
+      ],
+      other: [
+        { x: 500, y: 72 },
+        { x: 612, y: 64 },
+        { x: 556, y: 128 }
+      ]
+    };
+    var base = presets[clusterId] || presets.other;
+    var out = [];
+    for (var i = 0; i < count; i++) {
+      if (i < base.length) {
+        out.push({ x: base[i].x, y: base[i].y });
       } else {
-        p.bots.forEach(function (bid) {
-          const b = botsById[bid];
-          if (!b) return;
-          const col = (cmap[b.cluster] && cmap[b.cluster].color) || "#94a3b8";
-          const t = document.createElement("span");
-          t.className = "tag";
-          t.style.borderLeft = "3px solid " + col;
-          t.textContent = b.name;
-          meta.appendChild(t);
+        var anchor = base[base.length - 1];
+        var k = i - base.length + 1;
+        out.push({
+          x: anchor.x + Math.cos(k * 1.7) * (36 + k * 10),
+          y: anchor.y + Math.sin(k * 1.7) * (28 + k * 8)
         });
       }
-      card.appendChild(title);
-      card.appendChild(meta);
-      grid.appendChild(card);
+    }
+    return out;
+  }
+
+  function starPolygon(cx, cy, outer, inner) {
+    var pts = [];
+    for (var i = 0; i < 8; i++) {
+      var ang = -Math.PI / 2 + (i * Math.PI) / 4;
+      var rad = i % 2 === 0 ? outer : inner;
+      pts.push((cx + Math.cos(ang) * rad).toFixed(1) + "," + (cy + Math.sin(ang) * rad).toFixed(1));
+    }
+    return pts.join(" ");
+  }
+
+  function drawStarfield(svg) {
+    var seed = 1337;
+    function rnd() {
+      seed = (seed * 16807) % 2147483647;
+      return (seed - 1) / 2147483646;
+    }
+    var g = svgEl("g", { class: "starfield", "aria-hidden": "true" });
+    for (var i = 0; i < 160; i++) {
+      var x = rnd() * 1120;
+      var y = rnd() * 640;
+      var r = 0.35 + rnd() * 1.35;
+      var op = 0.22 + rnd() * 0.7;
+      var star = svgEl("circle", {
+        cx: x.toFixed(1),
+        cy: y.toFixed(1),
+        r: r.toFixed(2),
+        fill: i % 5 === 0 ? "#bfdbfe" : "#e2e8f0",
+        opacity: op.toFixed(2)
+      });
+      if (i % 11 === 0) star.setAttribute("class", "twinkle");
+      g.appendChild(star);
+    }
+    svg.appendChild(g);
+  }
+
+  function renderConstellation() {
+    var svg = el("constellation-svg");
+    var note = el("constellation-note");
+    if (!svg || !state.feed) return;
+    svg.innerHTML = "";
+
+    var defs = svgEl("defs");
+    var filt = svgEl("filter", { id: "star-glow", x: "-80%", y: "-80%", width: "260%", height: "260%" });
+    filt.appendChild(svgEl("feGaussianBlur", { stdDeviation: "3.4", result: "blur" }));
+    var merge = svgEl("feMerge");
+    merge.appendChild(svgEl("feMergeNode", { in: "blur" }));
+    merge.appendChild(svgEl("feMergeNode", { in: "SourceGraphic" }));
+    filt.appendChild(merge);
+    defs.appendChild(filt);
+    svg.appendChild(defs);
+
+    drawStarfield(svg);
+
+    var projects = state.feed.projects || [];
+    var botCount = state.feed.bots.length;
+    if (note) {
+      if (projects.length === 0) {
+        note.textContent = "0 published projects — showing all " + botCount + " bots";
+        note.hidden = false;
+      } else {
+        note.textContent = projects.length + (projects.length === 1 ? " published project" : " published projects");
+        note.hidden = false;
+      }
+    }
+
+    var byCluster = {};
+    state.feed.bots.forEach(function (b) {
+      if (!byCluster[b.cluster]) byCluster[b.cluster] = [];
+      byCluster[b.cluster].push(b);
     });
-    stage.innerHTML = "";
-    stage.appendChild(grid);
+
+    var positions = {};
+    var cmap = clusterMap();
+    var linesG = svgEl("g", { class: "constellation-lines" });
+    svg.appendChild(linesG);
+
+    state.feed.clusters.forEach(function (cluster) {
+      var bots = byCluster[cluster.id] || [];
+      if (bots.length === 0) return;
+      var slots = constellationSlots(cluster.id, bots.length);
+      bots.forEach(function (bot, idx) {
+        positions[bot.id] = slots[idx];
+      });
+
+      for (var i = 0; i < bots.length - 1; i++) {
+        var a = slots[i];
+        var b = slots[i + 1];
+        linesG.appendChild(svgEl("line", {
+          x1: a.x, y1: a.y, x2: b.x, y2: b.y,
+          stroke: cluster.color,
+          "stroke-opacity": 0.42,
+          "stroke-width": 1.15,
+          class: "cluster-star-line"
+        }));
+      }
+      if (bots.length >= 3) {
+        var first = slots[0];
+        var last = slots[bots.length - 1];
+        linesG.appendChild(svgEl("line", {
+          x1: last.x, y1: last.y, x2: first.x, y2: first.y,
+          stroke: cluster.color,
+          "stroke-opacity": 0.28,
+          "stroke-width": 1,
+          class: "cluster-star-line"
+        }));
+      }
+
+      var cx = 0, cy = 0;
+      slots.forEach(function (p) { cx += p.x; cy += p.y; });
+      cx /= slots.length;
+      cy /= slots.length;
+      var label = svgEl("text", {
+        x: cx,
+        y: Math.min.apply(null, slots.map(function (p) { return p.y; })) - 28,
+        "text-anchor": "middle",
+        fill: cluster.color,
+        "font-size": "12",
+        "font-weight": "650",
+        "letter-spacing": "0.04em",
+        opacity: "0.92"
+      });
+      label.textContent = cluster.name;
+      svg.appendChild(label);
+    });
+
+    var botsById = {};
+    state.feed.bots.forEach(function (b) { botsById[b.id] = b; });
+
+    if (projects.length > 0) {
+      var projG = svgEl("g", { class: "project-links" });
+      svg.appendChild(projG);
+      projects.forEach(function (proj, pi) {
+        var px = 560 + (pi - (projects.length - 1) / 2) * 150;
+        var py = 318;
+        var linked = (proj.bots || []).filter(function (bid) { return positions[bid]; });
+        linked.forEach(function (bid) {
+          var pt = positions[bid];
+          projG.appendChild(svgEl("line", {
+            x1: px, y1: py, x2: pt.x, y2: pt.y,
+            stroke: "#fde68a",
+            "stroke-opacity": 0.45,
+            "stroke-width": 1.1,
+            "stroke-dasharray": "4 6",
+            class: "project-link"
+          }));
+        });
+
+        var node = svgEl("g", { class: "project-node", "data-project": proj.slug });
+        node.appendChild(svgEl("polygon", {
+          points: (px) + "," + (py - 13) + " " + (px + 13) + "," + py + " " + px + "," + (py + 13) + " " + (px - 13) + "," + py,
+          fill: "#fbbf24",
+          "fill-opacity": 0.9,
+          stroke: "#fff7ed",
+          "stroke-width": 1.2,
+          filter: "url(#star-glow)"
+        }));
+        var pname = svgEl("text", {
+          x: px, y: py + 30,
+          "text-anchor": "middle",
+          fill: "#fde68a",
+          "font-size": "12",
+          "font-weight": "650"
+        });
+        pname.textContent = proj.name;
+        node.appendChild(pname);
+        if (!proj.bots || proj.bots.length === 0 || linked.length === 0) {
+          var emptyLbl = svgEl("text", {
+            x: px, y: py + 45,
+            "text-anchor": "middle",
+            fill: "#94a3b8",
+            "font-size": "10.5"
+          });
+          emptyLbl.textContent = "No bots linked yet";
+          node.appendChild(emptyLbl);
+        }
+        projG.appendChild(node);
+      });
+    }
+
+    state.feed.bots.forEach(function (bot) {
+      var pt = positions[bot.id];
+      if (!pt) return;
+      var cluster = cmap[bot.cluster] || { name: "Other", color: "#94a3b8" };
+      var nodeG = svgEl("g", { class: "bot-node star-node", "data-bot-id": bot.id });
+      var outer = Math.round(9 + (bot.activity_score / 100) * 8);
+      var inner = Math.max(3.5, outer * 0.42);
+
+      if (bot.status === "active") {
+        nodeG.appendChild(svgEl("circle", {
+          cx: pt.x, cy: pt.y, r: outer, stroke: cluster.color, class: "bot-pulse"
+        }));
+        nodeG.appendChild(svgEl("circle", {
+          cx: pt.x, cy: pt.y, r: outer, stroke: cluster.color, class: "bot-pulse-2"
+        }));
+      } else if (bot.status === "recent") {
+        nodeG.appendChild(svgEl("circle", {
+          cx: pt.x, cy: pt.y, r: outer + 8,
+          fill: cluster.color, "fill-opacity": 0.16
+        }));
+      }
+
+      var star = svgEl("polygon", {
+        points: starPolygon(pt.x, pt.y, outer, inner),
+        fill: bot.status === "idle" ? "#334155" : cluster.color,
+        "fill-opacity": bot.status === "active" ? 0.98 : (bot.status === "recent" ? 0.82 : 0.55),
+        stroke: bot.status === "idle" ? "#64748b" : "#f8fafc",
+        "stroke-opacity": bot.status === "idle" ? 0.55 : 0.9,
+        "stroke-width": bot.status === "active" ? 1.3 : 1
+      });
+      if (bot.status !== "idle") star.setAttribute("filter", "url(#star-glow)");
+      nodeG.appendChild(star);
+
+      nodeG.appendChild(svgEl("circle", {
+        cx: pt.x, cy: pt.y, r: Math.max(1.6, inner * 0.45),
+        fill: bot.status === "idle" ? "#94a3b8" : "#ffffff",
+        "fill-opacity": bot.status === "idle" ? 0.55 : 0.95
+      }));
+
+      var labelBelow = pt.y < 500;
+      var lbl = svgEl("text", {
+        x: labelBelow ? pt.x : pt.x + outer + 10,
+        y: labelBelow ? pt.y + outer + 24 : pt.y + 4,
+        "text-anchor": labelBelow ? "middle" : "start",
+        fill: bot.status === "idle" ? "#94a3b8" : "#f1f5f9",
+        "font-size": "11.5",
+        "font-weight": bot.status === "active" ? "650" : "500"
+      });
+      lbl.textContent = bot.name;
+      nodeG.appendChild(lbl);
+
+      if (bot.status === "active") {
+        var sub = svgEl("text", {
+          x: pt.x, y: pt.y + outer + 35,
+          "text-anchor": "middle",
+          fill: "#6ee7b7",
+          "font-size": "9.5",
+          "font-family": "var(--mono)"
+        });
+        sub.textContent = bot.doing;
+        nodeG.appendChild(sub);
+      }
+
+      nodeG.addEventListener("mouseenter", function () {
+        if (!state.lockedBotId) showInspector(bot, false);
+      });
+      nodeG.addEventListener("mouseleave", function () {
+        if (!state.lockedBotId) showInspector(null, false);
+      });
+      nodeG.addEventListener("click", function (ev) {
+        ev.stopPropagation();
+        showInspector(bot, true);
+      });
+      svg.appendChild(nodeG);
+    });
+
+    svg.onclick = function () {
+      state.lockedBotId = null;
+      showInspector(null, false);
+    };
   }
 
   function renderAll() {
